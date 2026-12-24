@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>سبورة حسين العلاء</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Cairo', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            overscroll-behavior: none;
+            background: #0f172a;
+            user-select: none;
+        }
+        /* إطار السبورة الذكية الواقعي */
+        .smartboard-bezel {
+            background: linear-gradient(145deg, #272d38, #11151c);
+            box-shadow:
+                inset 0 1px 1px rgba(255,255,255,0.14),
+                inset 0 -2px 6px rgba(0,0,0,0.8),
+                0 12px 30px rgba(0,0,0,0.6);
+        }
+        .screen-recess {
+            box-shadow: inset 0 0 0 2px #090c12, inset 0 4px 18px rgba(0,0,0,0.35);
+        }
+        .pen-tray {
+            background: linear-gradient(180deg, #1e2430 0%, #11151d 100%);
+            box-shadow:
+                inset 0 1px 0 rgba(255,255,255,0.15),
+                0 -4px 20px rgba(0,0,0,0.45);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        #viewport {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            touch-action: none;
+            background-color: #ffffff;
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            touch-action: none;
+        }
+        .tool-active {
+            background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
+            color: #ffffff !important;
+            box-shadow: 0 0 0 1px rgba(147,197,253,0.5), 0 4px 12px rgba(37,99,235,0.45);
+        }
+        .color-active {
+            transform: scale(1.18);
+            box-shadow: 0 0 0 2px #111827, 0 0 0 4px #60a5fa;
+        }
+        /* الأدوات الهندسية التفاعلية */
+        .geo-tool {
+            position: absolute;
+            transform-origin: center center;
+            touch-action: none;
+            z-index: 20;
+            filter: drop-shadow(0 8px 16px rgba(0,0,0,0.22));
+            cursor: grab;
+        }
+        .geo-tool:active {
+            cursor: grabbing;
+        }
+        .geo-handle {
+            touch-action: none;
+            cursor: pointer;
+        }
+        /* لوحة منبثقة أنيقة */
+        .popover-panel {
+            background: rgba(15, 23, 42, 0.96);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255,255,255,0.12);
+            box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+        }
+        /* مؤشر الوميض البسيط للشاشة */
+        .power-led {
+            width: 7px;
+            height: 7px;
+            border-radius: 9999px;
+            background: #22c55e;
+            box-shadow: 0 0 8px #22c55e;
+        }
+    </style>
+</head>
+<body class="h-[100dvh] w-full flex flex-col">
+
+    <!-- الإطار الخارجي للسبورة الذكية -->
+    <div class="smartboard-bezel flex flex-col h-full w-full p-1.5 sm:p-2.5 gap-1.5 sm:gap-2">
+
+        <!-- الشريط العلوي المدمج في الإطار -->
+        <header class="flex items-center justify-between gap-2 px-1.5 sm:px-3 py-1 text-slate-100 shrink-0 z-30">
+            <!-- اسم السبورة والشعار -->
+            <div class="flex items-center gap-2 min-w-0">
+                <div class="power-led shrink-0" title="السبورة متصلة"></div>
+                <div class="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 truncate">
+                    <svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082" />
+                    </svg>
+                    <h1 class="text-xs sm:text-sm md:text-base font-extrabold tracking-tight text-white truncate">سبورة حسين العلاء</h1>
+                </div>
+            </div>
+
+            <!-- التحكم بالصفحات + أزرار التحكم الأساسية -->
+            <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                <!-- الصفحات -->
+                <div class="flex items-center bg-slate-800/90 border border-white/10 rounded-xl p-0.5 text-xs font-bold">
+                    <button id="prevPageBtn" class="px-2 py-1 hover:bg-white/10 rounded-lg transition disabled:opacity-30" title="الصفحة السابقة">‹</button>
+                    <span id="pageIndicator" class="px-1.5 text-sky-300 min-w-[36px] text-center">1/1</span>
+                    <button id="nextPageBtn" class="px-2 py-1 hover:bg-white/10 rounded-lg transition disabled:opacity-30" title="الصفحة التالية">›</button>
+                    <button id="addPageBtn" class="px-2 py-1 bg-sky-600/80 hover:bg-sky-500 text-white rounded-lg transition mr-0.5" title="إضافة صفحة جديدة">+</button>
+                </div>
+
+                <!-- تراجع / إعادة -->
+                <button id="undoBtn" disabled class="p-1.5 sm:p-2 rounded-xl bg-slate-800/90 border border-white/10 hover:bg-slate-700 disabled:opacity-30 transition" title="تراجع">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3"/></svg>
+                </button>
+                <button id="redoBtn" disabled class="p-1.5 sm:p-2 rounded-xl bg-slate-800/90 border border-white/10 hover:bg-slate-700 disabled:opacity-30 transition" title="إعادة">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l6-6m0 0l-6-6m6 6H9a6 6 0 000 12h3"/></svg>
+                </button>
+
+                <!-- تكبير / تصغير / شاشة كاملة -->
+                <button id="fullscreenBtn" class="p-1.5 sm:p-2 rounded-xl bg-slate-800/90 border border-white/10 hover:bg-slate-700 transition" title="ملء الشاشة">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/></svg>
+                </button>
+
+                <!-- مسح وحفظ -->
+                <button id="clearBtn" class="p-1.5 sm:p-2 rounded-xl bg-red-500/20 text-red-300 border border-red-400/25 hover:bg-red-500/35 transition" title="مسح الصفحة">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+                </button>
+                <button id="saveBtn" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center gap-1 shadow-sm" title="حفظ كصورة PNG">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                    <span class="hidden sm:inline">حفظ</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- شاشة السبورة التفاعلية الواسعة -->
+        <main class="screen-recess relative flex-1 w-full rounded-xl overflow-hidden bg-white">
+            <div id="viewport">
+                <!-- طبقة الخلفية (تُحدّث مع التحريك والتكبير) -->
+                <canvas id="bgCanvas" class="pointer-events-none"></canvas>
+                <!-- طبقة الرسم الدائم -->
+                <canvas id="drawCanvas" class="pointer-events-none"></canvas>
+                <!-- طبقة المؤقتة (معاينة الأشكال + الليزر) -->
+                <canvas id="fxCanvas"></canvas>
+
+                <!-- حاوية الأدوات الهندسية الفيزيائية فوق السبورة -->
+                <div id="geoLayer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+            </div>
+
+            <!-- شريط التكبير والتصغير العائم (أعلى اليسار) -->
+            <div class="absolute top-2.5 left-2.5 z-30 flex items-center gap-1 bg-slate-900/80 backdrop-blur-md text-white px-2 py-1 rounded-full border border-white/15 shadow-lg text-xs font-bold">
+                <button id="zoomOutBtn" class="w-6 h-6 rounded-full hover:bg-white/15 flex items-center justify-center" title="تصغير">−</button>
+                <span id="zoomLabel" class="min-w-[38px] text-center text-sky-300">100%</span>
+                <button id="zoomInBtn" class="w-6 h-6 rounded-full hover:bg-white/15 flex items-center justify-center" title="تكبير">+</button>
+                <button id="zoomResetBtn" class="px-1.5 h-6 rounded-full hover:bg-white/15 text-[11px] text-slate-200 border-r border-white/15 mr-0.5 pr-2" title="إعادة ضبط">ضبط</button>
+            </div>
+
+            <!-- زر إخفاء/إظهار شريط الأقلام السفلي لمساحة رسم أكبر -->
+            <button id="toggleTrayBtn" class="absolute bottom-2.5 left-2.5 z-30 px-2.5 py-1.5 rounded-full bg-slate-900/80 backdrop-blur-md text-white border border-white/15 text-[11px] font-bold shadow-lg flex items-center gap-1 hover:bg-slate-800 transition">
+                <span id="toggleTrayText">إخفاء الأدوات</span>
+            </button>
+
+            <!-- نافذة منبثقة للأقلام والألوان والسمك -->
+            <div id="pensPanel" class="popover-panel hidden absolute bottom-3 right-3 left-3 sm:left-auto sm:w-[400px] z-40 rounded-2xl p-3 text-white">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-extrabold text-sky-300">أنواع الأقلام والألوان</span>
+                    <button class="close-panel text-slate-400 hover:text-white text-sm px-2" data-target="pensPanel">✕</button>
+                </div>
+                <!-- أنواع الأقلام -->
+                <div class="grid grid-cols-3 gap-1.5 mb-3">
+                    <button class="tool-btn tool-active px-2 py-2 rounded-xl bg-slate-800 text-[11px] font-bold flex flex-col items-center gap-1" data-tool="pen">
+                        <span>🖊️</span><span>قلم جاف</span>
+                    </button>
+                    <button class="tool-btn px-2 py-2 rounded-xl bg-slate-800 text-[11px] font-bold flex flex-col items-center gap-1" data-tool="highlighter">
+                        <span>🖍️</span><span>تظليل شفاف</span>
+                    </button>
+                    <button class="tool-btn px-2 py-2 rounded-xl bg-slate-800 text-[11px] font-bold flex flex-col items-center gap-1" data-tool="chalk">
+                        <span> Chalk </span><span>طباشير</span>
+                    </button>
+                    <button class="tool-btn px-2 py-2 rounded-xl bg-slate-800 text-[11px] font-bold flex flex-col items-center gap-1" data-tool="brush">
+                        <span>🖌️</span><span>فرشاة خطاط</span>
+                    </button>
+                    <button class="tool-btn px-2 py-2 rounded-xl bg-slate-800 text-[11px] font-bold flex flex-col items-center gap-1" data-tool="laser">
+                        <span>🔴</span><span>مؤشر ليزر</span>
+                    </button>
+                    <button class="tool-btn px-2 py-2 rounded-xl bg-slate-800 text-[11px] font-bold flex flex-col items-center gap-1" data-tool="eraser">
+                        <span>🧽</span><span>ممحاة</span>
+                    </button>
+                </div>
+                <!-- سمك الخط -->
+                <div class="flex items-center gap-2 bg-slate-800/80 rounded-xl p-2 mb-3">
+                    <div class="w-7 h-7 flex items-center justify-center shrink-0">
+                        <span id="sizePreview" class="rounded-full block" style="width:8px;height:8px;background:#0f172a;"></span>
+                    </div>
+                    <input type="range" id="brushSize" min="1" max="50" value="5" class="flex-1 accent-sky-500 cursor-pointer">
+                    <span id="sizeText" class="text-xs font-bold w-7 text-center text-sky-300">5</span>
+                </div>
+                <!-- لوحة 24 لوناً + لون مخصص -->
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[11px] font-bold text-slate-300">لوحة الألوان (24 لوناً)</span>
+                    <label class="text-[11px] text-sky-300 font-bold flex items-center gap-1 cursor-pointer">
+                        <span>لون مخصص</span>
+                        <input type="color" id="customColor" value="#8b5cf6" class="w-6 h-6 rounded border-0 bg-transparent cursor-pointer">
+                    </label>
+                </div>
+                <div id="colorPalette" class="grid grid-cols-8 gap-1.5"></div>
+            </div>
+
+            <!-- نافذة منبثقة للأدوات الهندسية -->
+            <div id="geoPanel" class="popover-panel hidden absolute bottom-3 right-3 left-3 sm:left-auto sm:w-[320px] z-40 rounded-2xl p-3 text-white">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-extrabold text-amber-300">الأدوات الهندسية التفاعلية</span>
+                    <button class="close-panel text-slate-400 hover:text-white text-sm px-2" data-target="geoPanel">✕</button>
+                </div>
+                <p class="text-[11px] text-slate-400 mb-2.5">اسحب الأداة لتحريكها، واستخدم المقابض لتدويرها أو الرسم بالفرجال.</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <button class="geo-toggle px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold flex items-center gap-2 border border-white/10" data-geo="ruler">
+                        <span>📏</span><span>مسطرة</span>
+                    </button>
+                    <button class="geo-toggle px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold flex items-center gap-2 border border-white/10" data-geo="protractor">
+                        <span>📐</span><span>منقلة 180°</span>
+                    </button>
+                    <button class="geo-toggle px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold flex items-center gap-2 border border-white/10" data-geo="compass">
+                        <span>🧭</span><span>فرجال</span>
+                    </button>
+                    <button class="geo-toggle px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold flex items-center gap-2 border border-white/10" data-geo="triangle">
+                        <span>🔺</span><span>مثلث قائم</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- نافذة منبثقة للأشكال الهندسية والرموز -->
+            <div id="symbolsPanel" class="popover-panel hidden absolute bottom-3 right-3 left-3 sm:left-auto sm:w-[390px] max-h-[65dvh] overflow-y-auto z-40 rounded-2xl p-3 text-white">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-extrabold text-emerald-300">الأشكال والرموز الرياضية والعلمية</span>
+                    <button class="close-panel text-slate-400 hover:text-white text-sm px-2" data-target="symbolsPanel">✕</button>
+                </div>
+                <div class="mb-3">
+                    <div class="text-[11px] font-bold text-slate-300 mb-1.5">أشكال هندسية (اسحب على السبورة للرسم):</div>
+                    <div class="grid grid-cols-4 gap-1.5 text-[11px] font-bold">
+                        <button class="tool-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700" data-tool="line">خط</button>
+                        <button class="tool-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700" data-tool="arrow">سهم</button>
+                        <button class="tool-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700" data-tool="rect">مستطيل</button>
+                        <button class="tool-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700" data-tool="square">مربع</button>
+                        <button class="tool-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700" data-tool="circle">دائرة</button>
+                        <button class="tool-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700" data-tool="triangleShape">مثلث</button>
+                        <button class="tool-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 col-span-2" data-tool="axes">محاور إحداثية X-Y</button>
+                    </div>
+                </div>
+                <div>
+                    <div class="text-[11px] font-bold text-slate-300 mb-1.5">رموز جاهزة (اضغط لإضافتها في منتصف الشاشة):</div>
+                    <div id="symbolsGrid" class="grid grid-cols-6 sm:grid-cols-8 gap-1.5"></div>
+                </div>
+            </div>
+
+            <!-- نافذة منبثقة لأسطح السبورة -->
+            <div id="bgPanel" class="popover-panel hidden absolute bottom-3 right-3 left-3 sm:left-auto sm:w-[320px] z-40 rounded-2xl p-3 text-white">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-extrabold text-purple-300">سطح السبورة</span>
+                    <button class="close-panel text-slate-400 hover:text-white text-sm px-2" data-target="bgPanel">✕</button>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs font-bold">
+                    <button class="bg-btn p-2.5 rounded-xl bg-white text-slate-900 border-2 border-sky-400" data-bg="white">بيضاء كلاسيكية</button>
+                    <button class="bg-btn p-2.5 rounded-xl bg-[#1e4d3b] text-white border-2 border-transparent" data-bg="chalk">سبورة خضراء</button>
+                    <button class="bg-btn p-2.5 rounded-xl bg-slate-900 text-white border-2 border-transparent" data-bg="dark">داكنة (Slate)</button>
+                    <button class="bg-btn p-2.5 rounded-xl bg-white text-slate-800 border-2 border-transparent" data-bg="grid">مربعات رياضيات</button>
+                    <button class="bg-btn p-2.5 rounded-xl bg-white text-slate-800 border-2 border-transparent" data-bg="lined">دفتر مسطّر</button>
+                    <button class="bg-btn p-2.5 rounded-xl bg-white text-slate-800 border-2 border-transparent" data-bg="dots">نقطية هندسية</button>
+                </div>
+            </div>
+        </main>
+
+        <!-- صينية الأقلام المغناطيسية السفلية (Pen Tray) -->
+        <footer id="penTray" class="pen-tray rounded-xl px-2 py-1.5 flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar shrink-0 z-30">
+            <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                <button class="tool-btn tool-active px-2.5 py-2 rounded-xl bg-slate-800/90 text-slate-200 text-xs font-bold flex items-center gap-1" data-tool="pen" title="قلم جاف">
+                    <span>🖊️</span><span class="hidden sm:inline">قلم</span>
+                </button>
+                <button class="tool-btn px-2.5 py-2 rounded-xl bg-slate-800/90 text-slate-200 text-xs font-bold flex items-center gap-1" data-tool="eraser" title="ممحاة">
+                    <span>🧽</span><span class="hidden sm:inline">ممحاة</span>
+                </button>
+                <button class="tool-btn px-2.5 py-2 rounded-xl bg-slate-800/90 text-slate-200 text-xs font-bold flex items-center gap-1" data-tool="pan" title="تحريك السبورة">
+                    <span>✋</span><span class="hidden sm:inline">تحريك</span>
+                </button>
+                <button class="tool-btn px-2.5 py-2 rounded-xl bg-slate-800/90 text-slate-200 text-xs font-bold flex items-center gap-1" data-tool="text" title="إضافة نص">
+                    <span>🔤</span><span class="hidden sm:inline">نص</span>
+                </button>
+            </div>
+
+            <!-- أزرار القوائم المنسدلة الغنية -->
+            <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                <button class="panel-trigger px-2.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-sky-300 border border-sky-400/25 text-xs font-bold flex items-center gap-1" data-target="pensPanel">
+                    <span>🎨</span><span>الأقلام والألوان</span>
+                </button>
+                <button class="panel-trigger px-2.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-amber-300 border border-amber-400/25 text-xs font-bold flex items-center gap-1" data-target="geoPanel">
+                    <span>📐</span><span>الهندسة</span>
+                </button>
+                <button class="panel-trigger px-2.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-emerald-300 border border-emerald-400/25 text-xs font-bold flex items-center gap-1" data-target="symbolsPanel">
+                    <span>∑</span><span>رموز وأشكال</span>
+                </button>
+                <button class="panel-trigger px-2.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-purple-300 border border-purple-400/25 text-xs font-bold flex items-center gap-1" data-target="bgPanel">
+                    <span>🖼️</span><span>السبورة</span>
+                </button>
+            </div>
+        </footer>
+    </div>
+
+    <!-- نافذة تأكيد المسح -->
+    <div id="clearModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-900 text-white rounded-2xl border border-white/15 shadow-2xl max-w-xs w-full p-5 text-center">
+            <h2 class="text-lg font-extrabold mb-1">مسح الصفحة الحالية؟</h2>
+            <p class="text-xs text-slate-400 mb-4">سيتم مسح الرسومات في هذه الصفحة فقط (تبقى الصفحات الأخرى محفوظة).</p>
+            <div class="flex gap-2">
+                <button id="cancelClearBtn" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-bold">إلغاء</button>
+                <button id="confirmClearBtn" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-sm font-bold">نعم، امسح</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة إضافة نص -->
+    <div id="textModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-900 text-white rounded-2xl border border-white/15 shadow-2xl max-w-sm w-full p-4">
+            <h2 class="text-sm font-extrabold text-sky-300 mb-2">إضافة نص إلى السبورة</h2>
+            <input id="textInput" type="text" placeholder="اكتب النص أو المعادلة هنا..." class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-white/15 text-white text-sm mb-3 focus:outline-none focus:border-sky-400">
+            <div class="flex gap-2">
+                <button id="cancelTextBtn" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">إلغاء</button>
+                <button id="confirmTextBtn" class="flex-1 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold">إضافة</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- إشعار سريع Toast -->
+    <div id="toast" class="fixed top-14 left-1/2 -translate-x-1/2 bg-slate-900/95 text-white border border-white/15 px-4 py-2 rounded-full text-xs font-bold shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+        تم بنجاح
+    </div>
+
+    <script>
+        // ===== العناصر الأساسية =====
+        const viewport = document.getElementById('viewport');
+        const bgCanvas = document.getElementById('bgCanvas');
+        const bgCtx = bgCanvas.getContext('2d');
+        const drawCanvas = document.getElementById('drawCanvas');
+        const ctx = drawCanvas.getContext('2d');
+        const fxCanvas = document.getElementById('fxCanvas');
+        const fxCtx = fxCanvas.getContext('2d');
+        const geoLayer = document.getElementById('geoLayer');
+
+        // ===== الألوان الـ 24 =====
+        const PRESET_COLORS = [
+            '#0f172a', '#475569', '#94a3b8', '#ffffff', '#dc2626', '#ef4444', '#f97316', '#f59e0b',
+            '#eab308', '#facc15', '#84cc16', '#22c55e', '#16a34a', '#10b981', '#14b8a6', '#06b6d4',
+            '#0ea5e9', '#2563eb', '#1d4ed8', '#6366f1', '#8b5cf6', '#a855f7', '#ec4899', '#f43f5e'
+        ];
+
+        // ===== الرموز الرياضية والعلمية =====
+        const MATH_SYMBOLS = [
+            '+', '−', '×', '÷', '=', '≠', '≈', '<', '>', '≤', '≥', '√',
+            'π', '∞', '°', '%', '∠', '△', '⊥', '∥', '∑', 'θ', 'α', 'β',
+            'x²', 'x³', '½', '¼', '¾', '∴', '∵', '∈', '∉', '∪', '∩', 'H₂O', 'CO₂', 'O₂'
+        ];
+
+        // ===== حالة التطبيق =====
+        let currentTool = 'pen'; // pen | highlighter | chalk | brush | laser | eraser | pan | text | line | arrow | rect | square | circle | triangleShape | axes
+        let currentColor = '#0f172a';
+        let brushSize = 5;
+        let currentBg = 'white';
+
+        // الكاميرا (تحريك وتكبير اللوحة الضخمة)
+        let camX = 0, camY = 0, camZoom = 1;
+        const WORLD_W = 2800, WORLD_H = 1800; // مساحة عمل عملاقة
+
+        // نظام الصفحات المتعددة
+        const pages = [createPage()];
+        let pageIdx = 0;
+
+        function createPage() {
+            const c = document.createElement('canvas');
+            c.width = WORLD_W;
+            c.height = WORLD_H;
+            return {
+                canvas: c,
+                bg: currentBg,
+                history: [c.toDataURL()],
+                step: 0
+            };
+        }
+        function activePage() { return pages[pageIdx]; }
+
+        // متغيرات الرسم
+        let isDrawing = false;
+        let startWorld = { x: 0, y: 0 };
+        let lastWorld = { x: 0, y: 0 };
+        let lastScreen = { x: 0, y: 0 };
+        let pendingTextPos = { x: WORLD_W / 2, y: WORLD_H / 2 };
+
+        // مؤشر الليزر المتلاشي
+        let laserTrail = [];
+
+        // ===== أدوات مساعدة =====
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.replace('opacity-0', 'opacity-100');
+            setTimeout(() => t.classList.replace('opacity-100', 'opacity-0'), 1800);
+        }
+
+        function screenToWorld(sx, sy) {
+            return {
+                x: (sx - camX) / camZoom,
+                y: (sy - camY) / camZoom
+            };
+        }
+
+        function updateZoomLabel() {
+            document.getElementById('zoomLabel').textContent = Math.round(camZoom * 100) + '%';
+        }
+
+        function updateSizePreview() {
+            brushSize = parseInt(document.getElementById('brushSize').value, 10);
+            document.getElementById('sizeText').textContent = brushSize;
+            const prev = document.getElementById('sizePreview');
+            const v = Math.min(Math.max(brushSize, 4), 26);
+            prev.style.width = v + 'px';
+            prev.style.height = v + 'px';
+            prev.style.backgroundColor = currentTool === 'eraser' ? '#fff' : currentColor;
+            prev.style.border = (currentTool === 'eraser' || currentColor === '#ffffff') ? '1px solid #94a3b8' : 'none';
+        }
+
+        function updatePageUI() {
+            document.getElementById('pageIndicator').textContent = `${pageIdx + 1}/${pages.length}`;
+            document.getElementById('prevPageBtn').disabled = pageIdx === 0;
+            document.getElementById('nextPageBtn').disabled = pageIdx === pages.length - 1;
+            updateHistoryUI();
+        }
+
+        function updateHistoryUI() {
+            const p = activePage();
+            document.getElementById('undoBtn').disabled = p.step <= 0;
+            document.getElementById('redoBtn').disabled = p.step >= p.history.length - 1;
+        }
+
+        function pushHistory() {
+            const p = activePage();
+            if (p.step < p.history.length - 1) p.history = p.history.slice(0, p.step + 1);
+            p.history.push(p.canvas.toDataURL());
+            if (p.history.length > 20) p.history.shift();
+            else p.step++;
+            updateHistoryUI();
+        }
+
+        // ===== إعادة رسم الشاشة (Background + World Drawing) =====
+        function resizeView() {
+            const rect = viewport.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            [bgCanvas, drawCanvas, fxCanvas].forEach(c => {
+                c.width = Math.floor(rect.width * dpr);
+                c.height = Math.floor(rect.height * dpr);
+                c.style.width = rect.width + 'px';
+                c.style.height = rect.height + 'px';
+            });
+            bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            render();
+        }
+
+        function renderBackground(targetCtx, w, h, bgType) {
+            targetCtx.save();
+            if (bgType === 'chalk') {
+                targetCtx.fillStyle = '#1e4d3b';
+                targetCtx.fillRect(0, 0, w, h);
+                targetCtx.fillStyle = 'rgba(255,255,255,0.03)';
+                for (let i = 0; i < w; i += 8) targetCtx.fillRect(i, 0, 2, h);
+            } else if (bgType === 'dark') {
+                targetCtx.fillStyle = '#0f172a';
+                targetCtx.fillRect(0, 0, w, h);
+            } else {
+                targetCtx.fillStyle = '#ffffff';
+                targetCtx.fillRect(0, 0, w, h);
+            }
+
+            if (bgType === 'grid') {
+                targetCtx.strokeStyle = '#e2e8f0';
+                targetCtx.lineWidth = 1;
+                const step = 32;
+                targetCtx.beginPath();
+                for (let x = 0; x <= w; x += step) { targetCtx.moveTo(x, 0); targetCtx.lineTo(x, h); }
+                for (let y = 0; y <= h; y += step) { targetCtx.moveTo(0, y); targetCtx.lineTo(w, y); }
+                targetCtx.stroke();
+            } else if (bgType === 'lined') {
+                targetCtx.strokeStyle = '#cbd5e1';
+                targetCtx.lineWidth = 1;
+                const step = 40;
+                targetCtx.beginPath();
+                for (let y = step; y <= h; y += step) { targetCtx.moveTo(0, y); targetCtx.lineTo(w, y); }
+                targetCtx.stroke();
+                targetCtx.strokeStyle = '#fca5a5';
+                targetCtx.lineWidth = 2;
+                targetCtx.beginPath();
+                targetCtx.moveTo(w - 80, 0);
+                targetCtx.lineTo(w - 80, h);
+                targetCtx.stroke();
+            } else if (bgType === 'dots') {
+                targetCtx.fillStyle = '#94a3b8';
+                const step = 36;
+                for (let x = step / 2; x < w; x += step) {
+                    for (let y = step / 2; y < h; y += step) {
+                        targetCtx.beginPath();
+                        targetCtx.arc(x, y, 1.5, 0, Math.PI * 2);
+                        targetCtx.fill();
+                    }
+                }
+            }
+            targetCtx.restore();
+        }
+
+        function render() {
+            const rect = viewport.getBoundingClientRect();
+            const p = activePage();
+
+            bgCtx.clearRect(0, 0, rect.width, rect.height);
+            bgCtx.save();
+            bgCtx.fillStyle = p.bg === 'dark' ? '#020617' : '#cbd5e1';
+            bgCtx.fillRect(0, 0, rect.width, rect.height);
+            bgCtx.translate(camX, camY);
+            bgCtx.scale(camZoom, camZoom);
+            renderBackground(bgCtx, WORLD_W, WORLD_H, p.bg);
+            // حدود السبورة
+            bgCtx.strokeStyle = 'rgba(0,0,0,0.12)';
+            bgCtx.lineWidth = 2 / camZoom;
+            bgCtx.strokeRect(0, 0, WORLD_W, WORLD_H);
+            bgCtx.restore();
+
+            ctx.clearRect(0, 0, rect.width, rect.height);
+            ctx.save();
+            ctx.translate(camX, camY);
+            ctx.scale(camZoom, camZoom);
+            ctx.drawImage(p.canvas, 0, 0);
+            ctx.restore();
+        }
+
+        // ===== رسم الأشكال الهندسية =====
+        function drawShapeOnContext(targetCtx, tool, x1, y1, x2, y2, color, width) {
+            targetCtx.save();
+            targetCtx.strokeStyle = color;
+            targetCtx.lineWidth = width;
+            targetCtx.lineCap = 'round';
+            targetCtx.lineJoin = 'round';
+            targetCtx.beginPath();
+
+            if (tool === 'line') {
+                targetCtx.moveTo(x1, y1);
+                targetCtx.lineTo(x2, y2);
+            } else if (tool === 'arrow') {
+                targetCtx.moveTo(x1, y1);
+                targetCtx.lineTo(x2, y2);
+                const angle = Math.atan2(y2 - y1, x2 - x1);
+                const head = Math.max(12, width * 3.5);
+                targetCtx.moveTo(x2, y2);
+                targetCtx.lineTo(x2 - head * Math.cos(angle - Math.PI / 6), y2 - head * Math.sin(angle - Math.PI / 6));
+                targetCtx.moveTo(x2, y2);
+                targetCtx.lineTo(x2 - head * Math.cos(angle + Math.PI / 6), y2 - head * Math.sin(angle + Math.PI / 6));
+            } else if (tool === 'rect') {
+                targetCtx.rect(x1, y1, x2 - x1, y2 - y1);
+            } else if (tool === 'square') {
+                const side = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1));
+                targetCtx.rect(x1, y1, x2 >= x1 ? side : -side, y2 >= y1 ? side : -side);
+            } else if (tool === 'circle') {
+                const r = Math.hypot(x2 - x1, y2 - y1);
+                targetCtx.arc(x1, y1, r, 0, Math.PI * 2);
+            } else if (tool === 'triangleShape') {
+                targetCtx.moveTo((x1 + x2) / 2, y1);
+                targetCtx.lineTo(x1, y2);
+                targetCtx.lineTo(x2, y2);
+                targetCtx.closePath();
+            } else if (tool === 'axes') {
+                const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+                const minX = Math.min(x1, x2), maxX = Math.max(x1, x2);
+                const minY = Math.min(y1, y2), maxY = Math.max(y1, y2);
+                // محور X
+                targetCtx.moveTo(minX, cy); targetCtx.lineTo(maxX, cy);
+                // محور Y
+                targetCtx.moveTo(cx, maxY); targetCtx.lineTo(cx, minY);
+            }
+            targetCtx.stroke();
+            targetCtx.restore();
+        }
+
+        // ===== حلقة الليزر المتلاشي =====
+        function animateLaser() {
+            const rect = viewport.getBoundingClientRect();
+            if (laserTrail.length > 0) {
+                fxCtx.clearRect(0, 0, rect.width, rect.height);
+                const now = performance.now();
+                laserTrail = laserTrail.filter(pt => now - pt.t < 750);
+                if (laserTrail.length > 1) {
+                    fxCtx.save();
+                    fxCtx.lineCap = 'round';
+                    for (let i = 1; i < laserTrail.length; i++) {
+                        const a = laserTrail[i - 1], b = laserTrail[i];
+                        const alpha = Math.max(0, 1 - (now - b.t) / 750);
+                        fxCtx.strokeStyle = `rgba(239, 68, 68, ${alpha})`;
+                        fxCtx.shadowColor = '#ef4444';
+                        fxCtx.shadowBlur = 12;
+                        fxCtx.lineWidth = 6 * alpha + 1;
+                        fxCtx.beginPath();
+                        fxCtx.moveTo(a.x, a.y);
+                        fxCtx.lineTo(b.x, b.y);
+                        fxCtx.stroke();
+                    }
+                    fxCtx.restore();
+                }
+            }
+            requestAnimationFrame(animateLaser);
+        }
+
+        // ===== أحداث الرسم باللمس والماوس =====
+        function isShapeTool(t) {
+            return ['line', 'arrow', 'rect', 'square', 'circle', 'triangleShape', 'axes'].includes(t);
+        }
+
+        fxCanvas.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            e.preventDefault();
+            closeAllPanels();
+
+            const rect = fxCanvas.getBoundingClientRect();
+            const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+            const w = screenToWorld(sx, sy);
+
+            if (currentTool === 'text') {
+                pendingTextPos = w;
+                document.getElementById('textModal').classList.replace('hidden', 'flex');
+                document.getElementById('textInput').value = '';
+                document.getElementById('textInput').focus();
+                return;
+            }
+
+            isDrawing = true;
+            fxCanvas.setPointerCapture(e.pointerId);
+            startWorld = w;
+            lastWorld = w;
+            lastScreen = { x: sx, y: sy };
+
+            if (currentTool === 'laser') {
+                laserTrail.push({ x: sx, y: sy, t: performance.now() });
+                return;
+            }
+            if (currentTool === 'pan' || isShapeTool(currentTool)) return;
+
+            // نقطة فورية للأقلام
+            const pCtx = activePage().canvas.getContext('2d');
+            pCtx.save();
+            if (currentTool === 'eraser') {
+                pCtx.globalCompositeOperation = 'destination-out';
+                pCtx.fillStyle = 'rgba(0,0,0,1)';
+            } else {
+                pCtx.globalCompositeOperation = 'source-over';
+                pCtx.globalAlpha = currentTool === 'highlighter' ? 0.28 : 1;
+                pCtx.fillStyle = currentColor;
+            }
+            pCtx.beginPath();
+            pCtx.arc(w.x, w.y, (currentTool === 'eraser' ? brushSize * 1.6 : brushSize) / 2, 0, Math.PI * 2);
+            pCtx.fill();
+            pCtx.restore();
+            render();
+        });
+
+        fxCanvas.addEventListener('pointermove', (e) => {
+            if (!isDrawing) return;
+            e.preventDefault();
+            const rect = fxCanvas.getBoundingClientRect();
+            const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+            const w = screenToWorld(sx, sy);
+
+            if (currentTool === 'pan') {
+                camX += sx - lastScreen.x;
+                camY += sy - lastScreen.y;
+                lastScreen = { x: sx, y: sy };
+                render();
+                return;
+            }
+
+            if (currentTool === 'laser') {
+                laserTrail.push({ x: sx, y: sy, t: performance.now() });
+                return;
+            }
+
+            if (isShapeTool(currentTool)) {
+                fxCtx.clearRect(0, 0, rect.width, rect.height);
+                fxCtx.save();
+                fxCtx.translate(camX, camY);
+                fxCtx.scale(camZoom, camZoom);
+                drawShapeOnContext(fxCtx, currentTool, startWorld.x, startWorld.y, w.x, w.y, currentColor, brushSize);
+                fxCtx.restore();
+                lastWorld = w;
+                return;
+            }
+
+            const pCtx = activePage().canvas.getContext('2d');
+            pCtx.save();
+            pCtx.lineCap = 'round';
+            pCtx.lineJoin = 'round';
+
+            if (currentTool === 'eraser') {
+                pCtx.globalCompositeOperation = 'destination-out';
+                pCtx.lineWidth = brushSize * 1.6;
+                pCtx.beginPath();
+                pCtx.moveTo(lastWorld.x, lastWorld.y);
+                pCtx.lineTo(w.x, w.y);
+                pCtx.stroke();
+            } else if (currentTool === 'chalk') {
+                pCtx.fillStyle = currentColor;
+                const dist = Math.hypot(w.x - lastWorld.x, w.y - lastWorld.y);
+                const steps = Math.max(1, Math.floor(dist / 2));
+                for (let i = 0; i < steps; i++) {
+                    const t = i / steps;
+                    const px = lastWorld.x + (w.x - lastWorld.x) * t;
+                    const py = lastWorld.y + (w.y - lastWorld.y) * t;
+                    for (let j = 0; j < 6; j++) {
+                        pCtx.globalAlpha = Math.random() * 0.45 + 0.25;
+                        const ox = (Math.random() - 0.5) * brushSize;
+                        const oy = (Math.random() - 0.5) * brushSize;
+                        pCtx.fillRect(px + ox, py + oy, 1.8, 1.8);
+                    }
+                }
+            } else if (currentTool === 'brush') {
+                pCtx.strokeStyle = currentColor;
+                pCtx.lineWidth = brushSize * 1.9;
+                pCtx.lineCap = 'butt';
+                pCtx.beginPath();
+                pCtx.moveTo(lastWorld.x, lastWorld.y);
+                pCtx.lineTo(w.x, w.y);
+                pCtx.stroke();
+            } else {
+                pCtx.globalAlpha = currentTool === 'highlighter' ? 0.28 : 1;
+                pCtx.strokeStyle = currentColor;
+                pCtx.lineWidth = currentTool === 'highlighter' ? brushSize * 2.6 : brushSize;
+                pCtx.beginPath();
+                pCtx.moveTo(lastWorld.x, lastWorld.y);
+                pCtx.lineTo(w.x, w.y);
+                pCtx.stroke();
+            }
+            pCtx.restore();
+            lastWorld = w;
+            render();
+        });
+
+        fxCanvas.addEventListener('pointerup', (e) => {
+            if (!isDrawing) return;
+            isDrawing = false;
+            try { fxCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+
+            if (isShapeTool(currentTool)) {
+                const rect = fxCanvas.getBoundingClientRect();
+                fxCtx.clearRect(0, 0, rect.width, rect.height);
+                const pCtx = activePage().canvas.getContext('2d');
+                drawShapeOnContext(pCtx, currentTool, startWorld.x, startWorld.y, lastWorld.x, lastWorld.y, currentColor, brushSize);
+                render();
+                pushHistory();
+            } else if (currentTool !== 'pan' && currentTool !== 'laser') {
+                pushHistory();
+            }
+        });
+
+        // ===== الأدوات الهندسية الفيزيائية التفاعلية =====
+        const activeGeo = {};
+
+        function makeDraggableRotatable(el, state) {
+            el.style.left = state.x + 'px';
+            el.style.top = state.y + 'px';
+            el.style.transform = `translate(-50%, -50%) rotate(${state.angle}deg)`;
+            el.style.pointerEvents = 'auto';
+
+            let mode = null;
+            let startX = 0, startY = 0, initX = 0, initY = 0, initAngle = 0;
+
+            el.addEventListener('pointerdown', (e) => {
+                if (e.target.closest('.geo-close') || e.target.closest('.geo-action')) return;
+                e.stopPropagation();
+                el.setPointerCapture(e.pointerId);
+                if (e.target.closest('.geo-rotate')) {
+                    mode = 'rotate';
+                    const rect = el.getBoundingClientRect();
+                    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+                    initAngle = Math.atan2(e.clientY - cy, e.clientX - cx) * (180 / Math.PI) - state.angle;
+                } else {
+                    mode = 'drag';
+                    startX = e.clientX; startY = e.clientY;
+                    initX = state.x; initY = state.y;
+                }
+            });
+
+            el.addEventListener('pointermove', (e) => {
+                if (!mode) return;
+                e.stopPropagation();
+                if (mode === 'drag') {
+                    state.x = initX + (e.clientX - startX);
+                    state.y = initY + (e.clientY - startY);
+                    el.style.left = state.x + 'px';
+                    el.style.top = state.y + 'px';
+                } else if (mode === 'rotate') {
+                    const rect = el.getBoundingClientRect();
+                    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+                    state.angle = Math.round(Math.atan2(e.clientY - cy, e.clientX - cx) * (180 / Math.PI) - initAngle);
+                    el.style.transform = `translate(-50%, -50%) rotate(${state.angle}deg)`;
+                    const lbl = el.querySelector('.angle-readout');
+                    if (lbl) lbl.textContent = `${((state.angle % 360) + 360) % 360}°`;
+                }
+            });
+
+            el.addEventListener('pointerup', (e) => {
+                mode = null;
+                try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+            });
+        }
+
+        function toggleGeoTool(type) {
+            if (activeGeo[type]) {
+                activeGeo[type].remove();
+                delete activeGeo[type];
+                return;
+            }
+            const rect = viewport.getBoundingClientRect();
+            const state = { x: rect.width / 2, y: rect.height / 2, angle: 0, radius: 95 };
+            const el = document.createElement('div');
+            el.className = 'geo-tool';
+
+            if (type === 'ruler') {
+                el.innerHTML = `
+                    <div class="relative w-[300px] sm:w-[380px] h-[56px] rounded-lg bg-amber-100/80 border-2 border-amber-700/60 backdrop-blur-[2px] flex flex-col justify-between p-1">
+                        <div class="flex justify-between items-center px-1 text-[10px] font-extrabold text-amber-900">
+                            <span>مسطرة سم</span>
+                            <div class="flex gap-1">
+                                <button class="geo-rotate geo-handle bg-amber-700 text-white rounded px-1.5 py-0.5 text-[10px]">⟳ تدوير</button>
+                                <button class="geo-close bg-red-600 text-white rounded px-1.5 py-0.5 text-[10px]">✕</button>
+                            </div>
+                        </div>
+                        <div class="flex justify-between border-t border-amber-900/40 pt-0.5 px-2 text-[9px] font-bold text-amber-950">
+                            ${Array.from({length: 13}, (_, i) => `<span>${i}</span>`).join('')}
+                        </div>
+                    </div>`;
+            } else if (type === 'protractor') {
+                el.innerHTML = `
+                    <div class="relative w-[260px] h-[140px] flex flex-col items-center">
+                        <div class="w-full h-[130px] rounded-t-full bg-sky-100/75 border-2 border-sky-700/60 backdrop-blur-[2px] relative overflow-hidden flex items-end justify-center pb-1">
+                            <span class="angle-readout text-xs font-extrabold text-sky-900 bg-white/80 px-2 py-0.5 rounded-full mb-5">0°</span>
+                            <span class="absolute bottom-1 left-2 text-[9px] font-bold text-sky-950">180°</span>
+                            <span class="absolute bottom-1 right-2 text-[9px] font-bold text-sky-950">0°</span>
+                            <span class="absolute top-1 text-[9px] font-bold text-sky-950">90°</span>
+                        </div>
+                        <div class="flex gap-1 mt-1">
+                            <button class="geo-rotate geo-handle bg-sky-700 text-white rounded px-2 py-0.5 text-[10px] font-bold">⟳ تدوير</button>
+                            <button class="geo-close bg-red-600 text-white rounded px-2 py-0.5 text-[10px] font-bold">✕</button>
+                        </div>
+                    </div>`;
+            } else if (type === 'triangle') {
+                el.innerHTML = `
+                    <div class="relative w-[200px] h-[200px]">
+                        <svg viewBox="0 0 200 200" class="w-full h-full">
+                            <polygon points="10,190 190,190 10,10" fill="rgba(16,185,129,0.22)" stroke="#047857" stroke-width="3"/>
+                            <rect x="10" y="170" width="20" height="20" fill="none" stroke="#047857" stroke-width="2"/>
+                        </svg>
+                        <div class="absolute bottom-2 left-8 flex gap-1">
+                            <button class="geo-rotate geo-handle bg-emerald-700 text-white rounded px-1.5 py-0.5 text-[10px] font-bold">⟳</button>
+                            <button class="geo-close bg-red-600 text-white rounded px-1.5 py-0.5 text-[10px] font-bold">✕</button>
+                        </div>
+                    </div>`;
+            } else if (type === 'compass') {
+                el.innerHTML = `
+                    <div class="relative bg-slate-900/90 text-white border border-amber-400/60 rounded-2xl p-2.5 flex flex-col items-center gap-1.5 shadow-xl min-w-[165px]">
+                        <div class="text-[11px] font-extrabold text-amber-300">فرجال (نصف القطر)</div>
+                        <input type="range" class="geo-action compass-radius w-full accent-amber-400" min="30" max="240" value="95">
+                        <div class="flex gap-1.5 w-full">
+                            <button class="geo-action compass-draw flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-[10px] py-1 rounded-lg">ارسم دائرة</button>
+                            <button class="geo-close bg-red-600 text-white font-bold text-[10px] px-2 rounded-lg">✕</button>
+                        </div>
+                    </div>`;
+                const rInput = el.querySelector('.compass-radius');
+                rInput.addEventListener('input', (e) => state.radius = parseInt(e.target.value, 10));
+                el.querySelector('.compass-draw').addEventListener('click', () => {
+                    const w = screenToWorld(state.x, state.y);
+                    const pCtx = activePage().canvas.getContext('2d');
+                    pCtx.save();
+                    pCtx.strokeStyle = currentColor;
+                    pCtx.lineWidth = brushSize;
+                    pCtx.beginPath();
+                    pCtx.arc(w.x, w.y, state.radius / camZoom, 0, Math.PI * 2);
+                    pCtx.stroke();
+                    pCtx.restore();
+                    render();
+                    pushHistory();
+                    showToast('تم رسم الدائرة بالفرجال');
+                });
+            }
+
+            el.querySelector('.geo-close').addEventListener('click', () => {
+                el.remove();
+                delete activeGeo[type];
+            });
+
+            makeDraggableRotatable(el, state);
+            geoLayer.appendChild(el);
+            activeGeo[type] = el;
+        }
+
+        // ===== بناء لوحة الألوان والرموز =====
+        const paletteEl = document.getElementById('colorPalette');
+        PRESET_COLORS.forEach((col, i) => {
+            const btn = document.createElement('button');
+            btn.className = `color-btn w-7 h-7 rounded-full border border-white/25 transition ${i === 0 ? 'color-active' : ''}`;
+            btn.style.backgroundColor = col;
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('color-active'));
+                btn.classList.add('color-active');
+                currentColor = col;
+                updateSizePreview();
+            });
+            paletteEl.appendChild(btn);
+        });
+
+        const symbolsGrid = document.getElementById('symbolsGrid');
+        MATH_SYMBOLS.forEach(sym => {
+            const b = document.createElement('button');
+            b.className = 'py-2 rounded-lg bg-slate-800 hover:bg-sky-600 text-white font-bold text-sm transition';
+            b.textContent = sym;
+            b.addEventListener('click', () => {
+                const rect = viewport.getBoundingClientRect();
+                const center = screenToWorld(rect.width / 2, rect.height / 2);
+                const pCtx = activePage().canvas.getContext('2d');
+                pCtx.save();
+                pCtx.fillStyle = currentColor;
+                pCtx.font = `bold ${Math.max(42, brushSize * 6)}px Cairo, sans-serif`;
+                pCtx.textAlign = 'center';
+                pCtx.textBaseline = 'middle';
+                pCtx.fillText(sym, center.x, center.y);
+                pCtx.restore();
+                render();
+                pushHistory();
+                closeAllPanels();
+                showToast(`تم إدراج ${sym}`);
+            });
+            symbolsGrid.appendChild(b);
+        });
+
+        // ===== القوائم والأزرار =====
+        function closeAllPanels() {
+            document.querySelectorAll('.popover-panel').forEach(p => p.classList.add('hidden'));
+        }
+        document.querySelectorAll('.panel-trigger').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const target = document.getElementById(btn.dataset.target);
+                const isHidden = target.classList.contains('hidden');
+                closeAllPanels();
+                if (isHidden) target.classList.remove('hidden');
+            });
+        });
+        document.querySelectorAll('.close-panel').forEach(btn => {
+            btn.addEventListener('click', () => document.getElementById(btn.dataset.target).classList.add('hidden'));
+        });
+
+        document.querySelectorAll('.tool-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentTool = btn.dataset.tool;
+                document.querySelectorAll('.tool-btn').forEach(b => b.classList.toggle('tool-active', b.dataset.tool === currentTool));
+                updateSizePreview();
+                if (isShapeTool(currentTool)) closeAllPanels();
+            });
+        });
+
+        document.querySelectorAll('.geo-toggle').forEach(btn => {
+            btn.addEventListener('click', () => {
+                toggleGeoTool(btn.dataset.geo);
+                closeAllPanels();
+            });
+        });
+
+        document.querySelectorAll('.bg-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentBg = btn.dataset.bg;
+                activePage().bg = currentBg;
+                document.querySelectorAll('.bg-btn').forEach(b => b.classList.replace('border-sky-400', 'border-transparent'));
+                btn.classList.replace('border-transparent', 'border-sky-400');
+                if ((currentBg === 'chalk' || currentBg === 'dark') && currentColor === '#0f172a') {
+                    currentColor = '#ffffff';
+                    updateSizePreview();
+                    showToast('تم تحويل القلم للأبيض للوضوح');
+                }
+                render();
+                closeAllPanels();
+            });
+        });
+
+        document.getElementById('customColor').addEventListener('input', (e) => {
+            currentColor = e.target.value;
+            document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('color-active'));
+            updateSizePreview();
+        });
+        document.getElementById('brushSize').addEventListener('input', updateSizePreview);
+
+        // التكبير والتصغير
+        document.getElementById('zoomInBtn').addEventListener('click', () => { camZoom = Math.min(3, camZoom + 0.2); updateZoomLabel(); render(); });
+        document.getElementById('zoomOutBtn').addEventListener('click', () => { camZoom = Math.max(0.4, camZoom - 0.2); updateZoomLabel(); render(); });
+        document.getElementById('zoomResetBtn').addEventListener('click', () => { camZoom = 1; camX = 0; camY = 0; updateZoomLabel(); render(); });
+
+        // إخفاء/إظهار الصينية السفلية
+        document.getElementById('toggleTrayBtn').addEventListener('click', () => {
+            const tray = document.getElementById('penTray');
+            const hidden = tray.classList.toggle('hidden');
+            document.getElementById('toggleTrayText').textContent = hidden ? 'إظهار الأدوات' : 'إخفاء الأدوات';
+            setTimeout(resizeView, 50);
+        });
+
+        // ملء الشاشة
+        document.getElementById('fullscreenBtn').addEventListener('click', () => {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+            else document.exitFullscreen?.();
+        });
+
+        // الصفحات المتعددة
+        document.getElementById('addPageBtn').addEventListener('click', () => {
+            pages.push(createPage());
+            pageIdx = pages.length - 1;
+            updatePageUI();
+            render();
+            showToast(`تم إنشاء صفحة ${pageIdx + 1}`);
+        });
+        document.getElementById('prevPageBtn').addEventListener('click', () => {
+            if (pageIdx > 0) { pageIdx--; updatePageUI(); render(); }
+        });
+        document.getElementById('nextPageBtn').addEventListener('click', () => {
+            if (pageIdx < pages.length - 1) { pageIdx++; updatePageUI(); render(); }
+        });
+
+        // التراجع والإعادة
+        function restoreStep(p) {
+            const img = new Image();
+            img.onload = () => {
+                const pCtx = p.canvas.getContext('2d');
+                pCtx.clearRect(0, 0, WORLD_W, WORLD_H);
+                pCtx.drawImage(img, 0, 0);
+                render();
+            };
+            img.src = p.history[p.step];
+        }
+        document.getElementById('undoBtn').addEventListener('click', () => {
+            const p = activePage();
+            if (p.step > 0) { p.step--; restoreStep(p); updateHistoryUI(); }
+        });
+        document.getElementById('redoBtn').addEventListener('click', () => {
+            const p = activePage();
+            if (p.step < p.history.length - 1) { p.step++; restoreStep(p); updateHistoryUI(); }
+        });
+
+        // نافذة المسح
+        document.getElementById('clearBtn').addEventListener('click', () => document.getElementById('clearModal').classList.replace('hidden', 'flex'));
+        document.getElementById('cancelClearBtn').addEventListener('click', () => document.getElementById('clearModal').classList.replace('flex', 'hidden'));
+        document.getElementById('confirmClearBtn').addEventListener('click', () => {
+            const p = activePage();
+            p.canvas.getContext('2d').clearRect(0, 0, WORLD_W, WORLD_H);
+            pushHistory();
+            render();
+            document.getElementById('clearModal').classList.replace('flex', 'hidden');
+            showToast('تم مسح الصفحة');
+        });
+
+        // نافذة النص
+        document.getElementById('cancelTextBtn').addEventListener('click', () => document.getElementById('textModal').classList.replace('flex', 'hidden'));
+        document.getElementById('confirmTextBtn').addEventListener('click', () => {
+            const val = document.getElementById('textInput').value.trim();
+            if (val) {
+                const pCtx = activePage().canvas.getContext('2d');
+                pCtx.save();
+                pCtx.fillStyle = currentColor;
+                pCtx.font = `bold ${Math.max(30, brushSize * 4.5)}px Cairo, sans-serif`;
+                pCtx.textAlign = 'center';
+                pCtx.fillText(val, pendingTextPos.x, pendingTextPos.y);
+                pCtx.restore();
+                render();
+                pushHistory();
+            }
+            document.getElementById('textModal').classList.replace('flex', 'hidden');
+        });
+
+        // حفظ الصورة بدقة عالية مع الخلفية
+        document.getElementById('saveBtn').addEventListener('click', () => {
+            const out = document.createElement('canvas');
+            out.width = WORLD_W;
+            out.height = WORLD_H;
+            const oCtx = out.getContext('2d');
+            renderBackground(oCtx, WORLD_W, WORLD_H, activePage().bg);
+            oCtx.drawImage(activePage().canvas, 0, 0);
+            const a = document.createElement('a');
+            a.download = `سبورة-حسين-العلاء-صفحة-${pageIdx + 1}.png`;
+            a.href = out.toDataURL('image/png');
+            a.click();
+            showToast('تم حفظ الصورة بنجاح!');
+        });
+
+        // التهيئة
+        window.addEventListener('load', () => {
+            resizeView();
+            updateSizePreview();
+            updatePageUI();
+            requestAnimationFrame(animateLaser);
+        });
+        window.addEventListener('resize', resizeView);
+    </script>
+</body>
+</html>
